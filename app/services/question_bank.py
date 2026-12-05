@@ -793,10 +793,44 @@ def list_exams(conn, query: str = "", section: str = "", limit: int = 100) -> Li
     return out
 
 
+def _source_label(source):
+    return "闲鱼真题" if source == "xianyu" else source
+
+
+def question_origins(conn, qids):
+    """Locate items in their complete source module, including all blanks in a cloze."""
+    wanted = list(set(qids))
+    if not wanted:
+        return {}
+    rows = conn.execute("""
+        WITH wanted(id) AS (SELECT value FROM json_each(?)),
+        modules AS (
+            SELECT DISTINCT exam_id, section_type, module_index
+            FROM questions WHERE id IN wanted
+        ), numbered AS (
+            SELECT q.id, q.exam_id, q.section_type, q.module_index, q.unit_count,
+                   SUM(q.unit_count) OVER (
+                       PARTITION BY q.exam_id, q.section_type, q.module_index
+                       ORDER BY g.order_index, g.id, q.order_index, q.id
+                       ROWS UNBOUNDED PRECEDING
+                   ) AS last_number
+            FROM modules m JOIN questions q USING (exam_id, section_type, module_index)
+            JOIN question_groups g ON g.id = q.group_id
+        )
+        SELECT n.*, e.title, e.source FROM numbered n JOIN exams e ON e.id = n.exam_id
+        WHERE n.id IN wanted
+        """, (json.dumps(wanted),))
+    return {r["id"]: {
+        "exam_id": r["exam_id"], "exam_title": r["title"].strip(), "source_label": _source_label(r["source"]),
+        "section": r["section_type"].title(), "module": r["module_index"],
+        "first": r["last_number"] - r["unit_count"] + 1, "last": r["last_number"],
+    } for r in rows}
+
+
 def _exam_row_to_dict(row) -> Dict[str, Any]:
     return {
         "id": row["id"], "title": row["title"].strip(), "description": row["description"],
-        "source": row["source"], "source_label": "闲鱼真题" if row["source"] == "xianyu" else "toeflhub",
+        "source": row["source"], "source_label": _source_label(row["source"]),
         "status": row["status"], "section_order": json.loads(row["section_order"] or "[]"),
         "question_count": row["question_count"], "unit_count": row["unit_count"],
         "objective_units": row["objective_units"], "keyed_units": row["keyed_units"],

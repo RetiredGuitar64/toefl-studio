@@ -510,6 +510,9 @@ def get_state(conn, attempt_id: str) -> Dict[str, Any]:
                     g.pop("solution", None)
                     groups[s["group_id"]] = g
 
+    for qid, origin in question_bank.question_origins(conn, items).items():
+        items[qid]["origin"] = origin
+
     answers = {}
     reveal = bool(plan.get("practice") and timing.get("instant_feedback"))
     for row in db.rows(conn, "SELECT question_id, payload_json, status, is_correct, units_correct, "
@@ -1163,6 +1166,7 @@ def get_report(conn, attempt_id: str) -> Dict[str, Any]:
               "answered": 0, "objective_answered": 0, "correct": 0, "wrong": 0,
               "unanswered": 0, "unkeyed": 0, "flat_correct": 0, "flat_wrong": 0,
               "flat_unkeyed": 0, "flat_unanswered": 0}
+    origins = question_bank.question_origins(conn, (qid for step in plan["steps"] for qid in step["qids"]))
     for step in plan["steps"]:
         for qid in step["qids"]:
             q = question_bank.get_question(conn, qid)
@@ -1208,7 +1212,7 @@ def get_report(conn, attempt_id: str) -> Dict[str, Any]:
                     bucket[field] = bucket.get(field, 0) + value
 
             items.append({
-                "qid": qid, "task_type": q["task_type"],
+                "qid": qid, "task_type": q["task_type"], "origin": origins.get(qid),
                 "bookmarked": bool(db.row(conn,"SELECT 1 FROM bookmarks WHERE question_id=?", (qid,))),
                 "label_en": question_bank.TASK_TYPE_MAP.get(q["task_type"], {}).get("en", ""),
                 "section": q["section_type"], "module": q["module_index"],
@@ -1311,9 +1315,11 @@ def list_attempts(conn, limit: int = 50, status: str = "") -> List[Dict[str, Any
         params.append(status)
     sql += " ORDER BY started_at DESC LIMIT ?"
     params.append(limit)
+    qids_by_attempt = {}
     out = []
     for row in db.rows(conn, sql, params):
         plan = json.loads(row["plan_json"])
+        qids_by_attempt[row["id"]] = [qid for step in plan["steps"] for qid in step["qids"]]
         out.append({
             "id": row["id"], "mode": row["mode"], "title": row["title"],
             "exam_id": row["exam_id"], "status": row["status"],
@@ -1324,6 +1330,19 @@ def list_attempts(conn, limit: int = 50, status: str = "") -> List[Dict[str, Any
             "task_types": sorted({s["task_type"] for s in plan["steps"]}),
             "accuracy": (row["correct_units"] / row["keyed_units"]) if row["keyed_units"] else None,
         })
+    origins = question_bank.question_origins(conn, (qid for qids in qids_by_attempt.values() for qid in qids))
+    def module_key(loc):
+        return loc["exam_id"], loc["section"], loc["module"]
+
+    for attempt in out:
+        ranges = []
+        locations = [origins[qid] for qid in qids_by_attempt[attempt["id"]] if qid in origins]
+        for loc in sorted(locations, key=lambda loc: (*module_key(loc), loc["first"])):
+            if ranges and module_key(ranges[-1]) == module_key(loc) and loc["first"] <= ranges[-1]["last"] + 1:
+                ranges[-1]["last"] = max(ranges[-1]["last"], loc["last"])
+            else:
+                ranges.append(loc.copy())
+        attempt["origins"] = ranges
     return out
 
 

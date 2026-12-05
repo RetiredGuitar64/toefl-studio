@@ -2,6 +2,7 @@ import "./common.js";
 import { get, post, el, clear, toast, fmtDuration, confirmDialog, uid, modal } from "./api.js";
 import { Countdown } from "./timer.js";
 import { renderStep } from "./renderers/index.js";
+import { originLabel } from "./origin.js";
 
 const id = document.body.dataset.attempt;
 const url = "/api/attempts/" + id;
@@ -166,6 +167,7 @@ function header() {
   $("sec-label").textContent = sectionNames[step.section] + " · " + taskNames[step.task_type];
   $("sub-label").textContent = state.attempt.title + " · " + (state.practice ? "专项练习" : "Module " + step.module)
     + " · 题组 " + (scope.indexOf(step) + 1) + " / " + scope.length;
+  $("source-label").textContent = state.current.entered ? originLabel(state.items[visibleQuestion()]?.origin) : "";
   $("next-btn").disabled = step.section === "LISTENING" && !state.practice && !state.current.clock.started;
   $("prev-btn").disabled = !view?.hasPreviousQuestion && !state.steps[step.pos - 1]?.can_jump;
   $("prev-btn").textContent = view?.hasPreviousQuestion ? "上一题" : "上一组";

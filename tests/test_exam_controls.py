@@ -38,6 +38,26 @@ def first_exam(client):
     return next(e["id"] for e in client.get("/api/exams").json["exams"] if e["source"] == "toeflhub")
 
 
+def test_retry_keeps_source_module_and_cloze_range_in_history(client):
+    with db.connect() as conn:
+        q = conn.execute("""
+            SELECT q.id, e.id AS exam_id, e.title, q.unit_count
+            FROM questions q JOIN exams e ON e.id=q.exam_id
+            JOIN question_groups g ON g.id=q.group_id
+            WHERE e.source='toeflhub' AND q.task_type='complete_words' AND q.module_index=2
+              AND g.order_index=0 AND q.order_index=0 LIMIT 1
+        """).fetchone()
+    path = attempt(client, mode="practice", question_id=q["id"], task_type="complete_words")
+    state = event(client, path, "start")
+    origin = state["items"][q["id"]]["origin"]
+    assert origin == {"source_label": "toeflhub", "exam_id": q["exam_id"], "exam_title": q["title"].strip(),
+                      "section": "Reading", "module": 2, "first": 1, "last": q["unit_count"]}
+    assert client.post(path + "/submit").status_code == 200
+    assert client.get(path + "/report").json["report"]["items"][0]["origin"] == origin
+    history = client.get("/api/attempts?status=submitted").json["attempts"]
+    assert next(a for a in history if path.endswith(a["id"]))["origins"] == [origin]
+
+
 def test_switch_freeze_and_restore_budget(client, monkeypatch):
     now = [1000.]
     monkeypatch.setattr(db, "now", lambda: now[0])

@@ -2,6 +2,7 @@
 import { el, wordCount, fmtDuration, post, toast, retryButton } from "../api.js";
 import { sentenceText } from "./writing.js";
 import { renderMaterial } from "./reading.js";
+import { originLabel } from "../origin.js";
 
 const TASK_ZH = {
   complete_words: "单词补全", daily_life: "日常阅读", academic_passage: "学术阅读",
@@ -13,7 +14,7 @@ const TASK_ZH = {
 export function renderReviewItem(item) {
   const head = el("header", {},
     el("span", { class: "badge" }, item.label_en || TASK_ZH[item.task_type] || item.task_type),
-    el("span", { class: "small muted" }, `${TASK_ZH[item.task_type] || ""} · Module ${item.module}`),
+    el("span", { class: "small muted" }, originLabel(item.origin)),
     el("span", { style: "flex:1" }),
     statusBadge(item));
   const bookmark=el("button",{class:"btn btn-sm","aria-pressed":String(item.bookmarked),onclick:async()=>{

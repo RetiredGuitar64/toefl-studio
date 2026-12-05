@@ -29,6 +29,16 @@
 {% block scripts %}
 <script type="module">
   import { get, del, el, clear, toast, fmtDate, fmtDuration, pct, confirmDialog } from "/static/js/api.js";
+  import { originLabel, paperLabel } from "/static/js/origin.js";
+
+  function sourceInfo(origins = []) {
+    if (origins.length < 2) return el("div", {class:"small muted"}, originLabel(origins[0]));
+    const papers = new Set(origins.map(paperLabel));
+    const summary = papers.size === 1 ? paperLabel(origins[0])
+      : [...new Set(origins.map(o => o.source_label))].join("、") + " · " + papers.size + " 套题";
+    return el("details", {class:"small muted"}, el("summary", {}, summary),
+      origins.map(origin => el("div", {}, originLabel(origin))));
+  }
 
   async function load() {
     const status = document.getElementById("status").value;
@@ -44,7 +54,7 @@
     for (const a of data.attempts) {
       const tr = el("tr", {},
         el("td", {}, fmtDate(a.started_at)),
-        el("td", {}, a.title || "—"),
+        el("td", {}, a.title || "—", sourceInfo(a.origins)),
         el("td", {}, el("span", { class: "badge" }, a.mode)),
         el("td", { class: "num" }, a.total_units),
         el("td", { class: "num" }, a.keyed_units),
