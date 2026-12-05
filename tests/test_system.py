@@ -352,6 +352,7 @@ class TestEngine:
 
     def test_listening_shared_media_once(self, client):
         r = client.post("/api/attempts", json={"mode": "practice", "task_type": "conversation",
+                                               "exam_id": _first_exam(client),
                                                "count": 1, "timing": {"mode": "strict"}})
         aid = r.json["attempt_id"]
         st = client.get(f"/api/attempts/{aid}").json["state"]
