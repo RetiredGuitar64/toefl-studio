@@ -1,0 +1,24 @@
+{% extends "base.html" %}
+{% block page %}home{% endblock %}
+{% block title %}学习概览 · TOEFL Studio{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>学习概览</h1><p class="sub">从一场模考开始，或选择今天想练的科目。</p></div><span class="today">{{ icon('calendar') }}<time id="today"></time></span></div>
+<section class="study-cover"{% if has_cover %} style="--cover-image:url('/static/img/library.jpg')"{% endif %}><div class="cover-copy">
+<span class="cover-edition">TOEFL iBT · 2026</span><h2>全科模拟考试</h2>
+<p>{{ bank.exams }} 套本地试卷，按阅读、听力、写作、口语顺序作答。<br>支持分模块计时、进度保存与交卷复盘。</p>
+<div class="row"><a class="btn cover-start" href="/library">{{ icon('play') }}选择试卷</a>{% if active %}<a class="cover-secondary" href="/exam/{{ active.id }}">继续上次作答</a>{% endif %}</div></div></section>
+<div class="section-title"><h2>分科练习</h2><a href="/practice">全部题型</a></div>
+<div class="skill-grid">
+{% for slug,zh,en,entry,count in [('reading','阅读','Reading','complete_words',3),('listening','听力','Listening','choose_response',4),('writing','写作','Writing','build_sentence',3),('speaking','口语','Speaking','listen_repeat',2)] %}
+<a class="skill-card {{ slug }}" href="/practice?task={{ entry }}"><span class="skill-icon">{{ icon(slug) }}</span><h3>{{ zh }}<small>{{ en }}</small></h3><span class="skill-count">{{ count }} 种题型</span></a>
+{% endfor %}</div>
+<div class="section-title"><h2>学习数据</h2><a href="/history">查看记录</a></div><div class="metrics">
+{% for glyph,label,value,unit in [('history','已完成练习',overview.submitted_attempts,'次'),('practice','累积作答',overview.answers,'题'),('clock','练习时长',(overview.total_time_ms / 60000)|int,'分钟'),('activity','已答客观题正确率',((overview.accuracy*100)|round|int) if overview.accuracy is not none else '—','%' if overview.accuracy is not none else '')] %}
+<div class="metric"><span>{{ icon(glyph) }}{{ label }}</span><strong>{{ value }}<small>{{ unit }}</small></strong></div>{% endfor %}</div>
+<div class="lower-grid"><section><div class="section-title"><h2>最近作答</h2></div><div class="study-list">
+{% if active %}<a href="/exam/{{ active.id }}"><div><strong>{{ active.title }}</strong><small>进行中 · 第 {{ active.step }} / {{ active.steps }} 步</small></div><span>继续作答</span></a>{% endif %}
+{% for a in recent %}<a href="/report/{{ a.id }}"><div><strong>{{ a.title }}</strong><small>{{ ((a.accuracy * 100)|round|int ~ '% 得分率') if a.accuracy is not none else '查看作答' }}</small></div><span>看报告</span></a>{% endfor %}
+{% if not recent and not active %}<p class="list-empty">完成一次练习后，可以在这里重新打开成绩报告。</p>{% endif %}</div></section>
+<section><div class="section-title"><h2>薄弱题型</h2></div><div class="study-list">{% for t in weak %}<a href="/practice?task={{ t.task_type }}"><div><strong>{{ t.label_zh }}</strong><small>{{ t.label_en }}</small></div><span>{{ (100*t.accuracy)|round|int }}%</span></a>{% else %}<p class="list-empty">同一题型累计完成 5 个评分单位后，这里会显示需要加强的题型。</p>{% endfor %}</div></section></div>
+{% endblock %}
+{% block scripts %}<script>document.getElementById('today').textContent = new Intl.DateTimeFormat('zh-CN',{month:'long',day:'numeric',weekday:'long'}).format(new Date());</script>{% endblock %}

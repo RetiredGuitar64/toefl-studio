@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block page %}practice{% endblock %}
+{% block title %}专项练习 · TOEFL Studio{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>专项练习</h1><p class="sub">选择题型与练习范围，按自己的节奏作答。</p></div></div>
+<div class="practice-layout">
+<section class="card"><h2>选择题型</h2>
+{% for section,zh in [('READING','阅读'),('LISTENING','听力'),('WRITING','写作'),('SPEAKING','口语')] %}
+<div class="practice-section"><h3 class="practice-subtitle">{{ icon(section|lower) }} {{ zh }}</h3><div class="type-grid">
+{% for task in tasks if task.section==section %}<button class="type-choice" type="button" data-task="{{ task.slug }}" aria-pressed="false"><b>{{ task.zh }}</b><small>{{ task.en }}</small></button>{% endfor %}
+</div></div>{% endfor %}</section>
+<form class="card" id="practice-config"><h2 id="chosen">练习设置</h2><p class="small muted" id="availability"></p>
+<div class="grid-settings">
+<label class="field"><span>目标题数</span><input type="number" id="count" min="1" max="100" value="5" required></label>
+<label class="field"><span>抽题顺序</span><select id="order"><option value="random">随机</option><option value="sequential">顺序</option></select></label>
+<label class="field full"><span>练习范围</span><select id="scope"><option value="all">全部题目</option><option value="keyed">仅可自动判分题</option><option value="unseen">未做过的题</option><option value="wrong">我的错题</option></select></label>
+<label class="field full"><span>计时方式</span><select id="timing"><option value="untimed">不限时</option><option value="strict">限时 · 到时自动推进</option><option value="relaxed">宽松 · 超时后继续</option></select></label>
+<label class="field-inline full"><input type="checkbox" id="instant">逐题即时批改</label>
+</div>
+<details class="practice-options"><summary>更多练习选项</summary><div class="grid">
+<label class="field"><span>试卷</span><select id="exam"><option value="">跨全部试卷</option></select></label>
+<label class="field"><span>模块</span><select id="module"><option value="">不限</option><option value="1">Module 1</option><option value="2">Module 2</option></select></label>
+<label class="field"><span>时长预设</span><select id="preset"><option value="standard">标准模拟</option><option value="hub">TOEFL Hub 风格</option><option value="custom">自定义</option></select></label>
+<label class="field-inline"><input type="checkbox" id="show-clock" checked>显示时钟</label>
+<label class="field-inline"><input type="checkbox" id="pause" checked>允许暂停</label>
+<label class="field-inline"><input type="checkbox" id="bookmarked">只练收藏题</label></div></details>
+<p id="preview" class="small muted" role="status"></p><button class="btn btn-primary btn-block" id="start" disabled>开始练习</button>
+</form></div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/practice.js"></script>{% endblock %}

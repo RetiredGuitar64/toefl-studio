@@ -1,0 +1,191 @@
+{% extends "base.html" %}
+{% block page %}admin{% endblock %}
+{% block title %}答案维护 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>答案键维护</h1>
+    <div class="sub">
+      可按题型核对参考答案，补录待核对的选项。人工修改会优先用于后续评分。
+    </div>
+  </div>
+  <div class="row" id="coverage"></div>
+</div>
+
+<div class="card" style="margin-bottom:16px">
+  <div class="row">
+    <label class="field"><span>题型</span>
+      <select id="task">
+        <option value="complete_words">Complete the Words（已自动判分）</option>
+        <option value="daily_life" selected>Read in Daily Life</option>
+        <option value="academic_passage">Read an Academic Passage</option>
+        <option value="choose_response">Listen and Choose a Response</option>
+        <option value="conversation">Listen to a Conversation</option>
+        <option value="announcement">Listen to an Announcement</option>
+        <option value="academic_talk">Listen to an Academic Talk</option>
+        <option value="build_sentence">Build a Sentence（已自动判分）</option>
+      </select>
+    </label>
+    <label class="field"><span>显示范围</span>
+      <select id="missing">
+        <option value="1">仅缺答案</option>
+        <option value="0">全部题目</option>
+      </select>
+    </label>
+    <button class="btn" id="reload">刷新</button>
+    <span class="spacer" style="flex:1"></span>
+    <button class="btn" id="import-btn">批量导入 JSON</button>
+  </div>
+  <p class="small muted" style="margin-top:10px">
+    快捷键：<kbd>A</kbd> <kbd>B</kbd> <kbd>C</kbd> <kbd>D</kbd> 直接设定正确答案并跳到下一题；<kbd>S</kbd> 跳过。
+  </p>
+</div>
+
+<div class="practice-layout">
+  <div class="card">
+    <h3>待补题目 <span class="badge" id="progress-badge"></span></h3>
+    <div class="grid" style="gap:6px; max-height:64vh; overflow:auto" id="queue"></div>
+  </div>
+  <div class="card" id="editor">
+    <div class="empty">左侧选择一道题目开始补录答案。</div>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import { get, post, el, clear, toast, modal, escapeHtml } from "/static/js/api.js";
+
+  import {renderMaterial} from "/static/js/renderers/reading.js";
+  const queue = document.getElementById("queue");
+  const editor = document.getElementById("editor");
+  const state = { items: [], index: 0, total: 0 };
+
+  async function refreshCoverage() {
+    const data = await get("/api/admin/coverage");
+    const c = data.coverage;
+    const box = document.getElementById("coverage");
+    clear(box);
+    box.appendChild(el("span", { class: "badge badge-warn" },
+      `覆盖 ${c.keyed_questions}/${c.objective_questions} 道客观题`));
+    document.getElementById("progress-badge").textContent =
+      `${state.index + 1}/${state.total}`;
+  }
+
+  async function load() {
+    const qs = new URLSearchParams({
+      task_type: document.getElementById("task").value,
+      only_missing: document.getElementById("missing").value,
+      limit: "120",
+      offset: "0"
+    });
+    const data = await get(`/api/admin/answer-keys?${qs}`);
+    state.items = data.items;
+    state.total = data.total;
+    state.index = 0;
+    renderQueue();
+    if (state.items.length) select(0); else {
+      clear(editor).appendChild(el("div", { class: "empty" }, "该题型没有待补答案的题目 🎉"));
+    }
+    refreshCoverage();
+  }
+
+  function renderQueue() {
+    clear(queue);
+    state.items.forEach((item, i) => {
+      queue.appendChild(el("button", {
+        class: `chip ${i === state.index ? "active" : ""}`,
+        style: "text-align:left; width:100%; border-radius:8px",
+        onclick: () => select(i)
+      }, `${item.keyed ? "✓" : "•"} ${item.task_type} · ${(item.question || "").slice(0, 40)}`));
+    });
+  }
+
+  function select(i) {
+    state.index = i;
+    const item = state.items[i];
+    renderQueue();
+    clear(editor);
+    editor.appendChild(el("div", { class: "small muted" }, `${item.exam_title || ""} · 题号 ${item.question_id}`));
+    const material = el("details", {class:"card tight"}, el("summary", {}, "查看原文或播放材料"));
+    material.addEventListener("toggle", async () => {
+      if (!material.open || material.dataset.ready) return;
+      try {
+        const d = await get("/api/questions/"+item.question_id);
+        const stimulus = d.group.stimulus;
+        const transcript = d.question.solution.transcript || d.group.transcript;
+        if (transcript) material.append(el("p", {class:"prose"}, transcript));
+        if (stimulus?.kind && !["none","audio_scene"].includes(stimulus.kind)) material.append(renderMaterial(stimulus));
+        const audio = d.question.media.audio || stimulus?.audio;
+        if (audio) material.append(el("audio",{controls:true,preload:"none",src:"/media/"+encodeURIComponent(audio)}));
+        if (!transcript && !audio && stimulus?.kind==="none") material.append(el("p",{}, "本题未附其他材料。"));
+        material.dataset.ready="1";
+      } catch(err){toast(err.message,"err");}
+    });
+    editor.append(material);
+    editor.appendChild(el("h3", { style: "margin-top:8px" }, item.question || "（无题干）"));
+    if (item.options && item.options.length) {
+      const opts = el("div", { class: "options" });
+      for (const o of item.options) {
+        const values = item.key?.labels || item.key?.label || item.key || [];
+        const hasKey = typeof values.includes === "function" && values.includes(o.label);
+        opts.appendChild(el("button", {
+          class: `option ${hasKey ? "correct" : ""}`,
+          onclick: () => setKey(o.label)
+        }, el("span", { class: "label" }, o.label), el("span", {}, o.text)));
+      }
+      editor.appendChild(opts);
+    } else {
+      editor.appendChild(el("p", { class: "small muted" }, "该题型由题库自动判分，无需手工维护。"));
+    }
+    editor.appendChild(el("div", { class: "row", style: "margin-top:14px" },
+      el("button", { class: "btn", onclick: () => select(Math.min(state.items.length - 1, i + 1)) }, "跳过"),
+      el("button", { class: "btn", onclick: () => select(Math.max(0, i - 1)) }, "上一题")
+    ));
+  }
+
+  async function setKey(label) {
+    const item = state.items[state.index];
+    try {
+      await post("/api/admin/answer-keys", { question_id: item.question_id, key: [label] });
+      item.keyed = true;
+      item.key = [label];
+      toast(`已设定 ${label}`);
+      if (state.index + 1 < state.items.length) select(state.index + 1);
+      refreshCoverage();
+    } catch (err) { toast(err.message, "err"); }
+  }
+
+  document.addEventListener("keydown", (ev) => {
+    if (ev.target.tagName === "INPUT" || ev.target.tagName === "TEXTAREA") return;
+    if (!state.items[state.index]?.options?.length || document.querySelector(".modal-host")) return;
+    const key = ev.key.toUpperCase();
+    if (["A", "B", "C", "D"].includes(key)) { setKey(key); }
+    if (key === "S") select(Math.min(state.items.length - 1, state.index + 1));
+  });
+
+  document.getElementById("reload").addEventListener("click", load);
+  document.getElementById("task").addEventListener("change", load);
+  document.getElementById("missing").addEventListener("change", load);
+
+  document.getElementById("import-btn").addEventListener("click", () => {
+    const area = el("textarea", { rows: "10", style: "width:100%; font-family: var(--mono)", placeholder: '{"题目ID": "B", ...}' });
+    modal({
+      title: "批量导入答案键",
+      body: area,
+      actions: [
+        { label: "取消" },
+        { label: "导入", kind: "btn-primary", onClick: async () => {
+            try {
+              const parsed = JSON.parse(area.value || "{}");
+              const res = await post("/api/admin/import-keys", { keys: parsed });
+              toast(`导入成功 ${res.saved} 条，跳过 ${res.skipped} 条`);
+              load();
+            } catch (err) { toast(err.message, "err"); return false; }
+          } }
+      ]
+    });
+  });
+
+  await load();
+</script>
+{% endblock %}

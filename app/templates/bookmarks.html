@@ -1,0 +1,70 @@
+{% extends "base.html" %}
+{% block page %}bookmarks{% endblock %}
+{% block title %}收藏夹 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>收藏夹</h1>
+    <div class="sub">任意题型、任意试卷的题目都可以收藏，可在专项练习中只练收藏题</div>
+  </div>
+  <div class="row">
+    <select id="section">
+      <option value="">全部科目</option>
+      <option value="READING">Reading</option>
+      <option value="LISTENING">Listening</option>
+      <option value="WRITING">Writing</option>
+      <option value="SPEAKING">Speaking</option>
+    </select>
+    <select id="task"><option value="">全部题型</option></select>
+  </div>
+</div>
+<div class="card">
+  <table class="data">
+    <thead><tr><th>题型</th><th>题目</th><th>收藏时间</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import { retryButton, get, post, el, clear, toast, fmtDate } from "/static/js/api.js";
+
+  const catalog = await get("/api/practice/catalog");
+  const taskSel = document.getElementById("task");
+  for (const t of catalog.tasks) taskSel.appendChild(el("option", { value: t.slug }, t.label_en));
+
+  async function load() {
+    const qs = new URLSearchParams();
+    const section = document.getElementById("section").value;
+    if (section) qs.set("section", section);
+    if (taskSel.value) qs.set("task_type", taskSel.value);
+    const data = await get(`/api/bookmarks?${qs}`);
+    const rows = document.getElementById("rows");
+    clear(rows);
+    const empty = document.getElementById("empty");
+    clear(empty);
+    if (!data.bookmarks.length) {
+      empty.appendChild(el("div", { class: "empty" }, "还没有收藏题目"));
+      return;
+    }
+    for (const b of data.bookmarks) {
+      rows.appendChild(el("tr", {},
+        el("td", {}, el("div", {}, b.label_en), el("div", { class: "small muted" }, b.label_zh)),
+        el("td", {},
+          el("div", { class: "small" }, b.snippet || "（无可预览文本）"),
+          el("div", { class: "small muted" }, b.exam_title || "")),
+        el("td", {}, fmtDate(b.created_at)),
+        el("td", {},
+          retryButton(b.qid,b.task_type), " ",
+          el("button", {
+            class: "btn btn-sm btn-danger",
+            onclick: async () => { await post("/api/bookmarks", { question_id: b.qid }); toast("已取消收藏"); load(); }
+          }, "移除"))));
+    }
+  }
+  document.getElementById("section").addEventListener("change", load);
+  taskSel.addEventListener("change", load);
+  await load();
+</script>
+{% endblock %}

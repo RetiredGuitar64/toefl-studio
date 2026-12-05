@@ -1,0 +1,27 @@
+{% from "icons.html" import icon %}
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>{% block title %}TOEFL Studio · 托福备考{% endblock %}</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='css/app.css') }}">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/studio.css') }}">{% block head %}{% endblock %}</head>
+<body class="studio" data-page="{% block page %}{% endblock %}">
+{% set groups = [
+ ('学习工作台', [('/', 'home', '学习概览'),('/library','library','模拟考试'),('/practice','practice','专项练习')]),
+ ('我的学习', [('/history','history','练习记录'),('/mistakes','mistakes','错题本'),('/bookmarks','bookmarks','收藏夹')]),
+ ('偏好与维护', [('/settings','settings','考试设置'),('/admin/answers','key','答案维护')])
+] %}
+<aside class="rail no-print" id="side-nav">
+ <a class="brand" href="/"><span class="brand-mark">{{ icon('reading') }}</span><span>TOEFL <b>Studio</b></span></a>
+ <nav aria-label="主导航">{% for group, links in groups %}
+ <div class="nav-group"><div class="nav-label">{{ group }}</div>{% for url, glyph, label in links %}<a href="{{ url }}"{% if request.path == url %} aria-current="page"{% endif %}>{{ icon(glyph) }}{{ label }}</a>{% endfor %}</div>{% endfor %}</nav>
+ <div class="rail-foot"><span class="local-light"></span>本地学习空间</div>
+</aside>
+<div class="workspace"><header class="workspace-bar no-print">
+<button class="icon-btn mobile-nav" id="nav-toggle" aria-label="打开导航" aria-controls="side-nav" aria-expanded="false">{{ icon('menu') }}</button>
+<span class="crumb">我的工作台</span><span class="slash">/</span><strong>{% for group, links in groups %}{% for url,glyph,label in links if request.path == url %}{{ label }}{% endfor %}{% endfor %}{% if request.path.startswith('/report') %}成绩报告{% endif %}</strong>
+<div class="bar-tools"><button class="icon-btn" id="font-down" aria-label="减小字号">A−</button><button class="icon-btn" id="font-up" aria-label="增大字号">A+</button><button class="icon-btn" id="theme-toggle" aria-label="切换明暗主题">{{ icon('theme') }}</button></div></header>
+<main class="page {% block page_class %}{% endblock %}">{% block content %}{% endblock %}</main></div>
+<div class="toast-host" id="toast-host" role="status"></div>
+<script type="module" src="{{ url_for('static', filename='js/common.js') }}"></script>
+{% block scripts %}{% endblock %}</body></html>

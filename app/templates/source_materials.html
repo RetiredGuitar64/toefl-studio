@@ -1,0 +1,33 @@
+{% extends "base.html" %}
+{% block page %}library{% endblock %}
+{% block title %}闲鱼真题原卷与录音 · TOEFL Studio{% endblock %}
+{% block content %}
+<div class="page-head"><div><a href="/library?source=xianyu">← 返回闲鱼题集</a><h1>原卷与录音</h1></div></div>
+<form class="bank-filters" method="get"><label for="date">场次或资料夹</label><select id="date" name="date">{% for key, group in collections.items() %}<option value="{{ key }}" {% if key==selected %}selected{% endif %}>{{ group.title }}</option>{% endfor %}</select><button class="btn btn-sm" type="submit">查看资料</button></form>
+<section class="card"><h2>{{ collection.title }}</h2>
+{% for label,types in [('题面与答案',['pdf','docx']),('音频与录像',['mp3','m4a','mp4'])] %}
+{% set group = collection.files|selectattr('type','in',types)|list %}
+{% if group %}<h3>{{ label }} <small class="muted">({{ group|length }})</small></h3>
+<ul class="source-files">{% for file in group %}<li>
+{% if file.type in ['mp3','mp4','m4a'] %}<details><summary>{{ file.name }}</summary><div data-file="/media/{{ file.asset }}" data-kind="{{ 'video' if file.type=='mp4' else 'audio' }}"></div></details>
+{% else %}<a href="/media/{{ file.asset }}" {% if file.type=='docx' %}download="{{ file.name.split('/')[-1] }}"{% else %}target="_blank" rel="noopener"{% endif %}>{{ file.name }}</a>{% endif %}
+</li>{% endfor %}</ul>{% endif %}{% endfor %}
+</section>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+for (const details of document.querySelectorAll(".source-files details")) {
+  details.addEventListener("toggle", () => {
+    const host=details.querySelector("[data-file]");
+    if (!details.open) { host.firstElementChild?.pause(); return; }
+    if (!host.firstElementChild) {
+      const player=document.createElement(host.dataset.kind);
+      player.controls=true;
+      player.src=host.dataset.file;
+      player.style.maxWidth="100%";
+      host.append(player);
+    }
+  });
+}
+</script>
+{% endblock %}

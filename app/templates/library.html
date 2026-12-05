@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block page %}library{% endblock %}
+{% block title %}模拟考试 · TOEFL Studio{% endblock %}
+{% block content %}
+<div class="page-head"><div><h1>模拟考试</h1><p class="sub">选择一套试卷，再决定考全科、单科或一个模块。</p></div>{% if has_materials %}<a class="btn btn-sm" href="/library/xianyu">闲鱼原卷与录音</a>{% endif %}</div>
+<details class="card exam-guide"><summary>2026 版考试流程与参考时间</summary>
+<p>ETS 公布的基准作答时间如下。说明页另计，实际题量和时间随试卷变化。</p>
+<div class="guide-times"><span>阅读 <b>30 分钟</b></span><span>听力 <b>29 分钟</b></span><span>写作 <b>23 分钟</b></span><span>口语 <b>8 分钟</b></span></div>
+<p>本站标准模拟中，35 题的阅读第一模块共用 19 分 30 秒，15 题的第二模块共用 9 分钟。20 题短卷（填词 10 空、日常阅读 2＋3 题、学术阅读 5 题）采用 11 分 30 秒。多版本合并的非标准题集按实际篇目估时。<a href="https://www.ets.org/toefl/test-takers/ibt/about/content.html?version=after-jan-2026" target="_blank" rel="noopener">ETS 考试说明</a> · <a href="https://www.ets.org/pdfs/toefl/toefl-ibt-test-specifications-2026.pdf#page=4" target="_blank" rel="noopener">阅读模块时间蓝图</a></p></details>
+<div class="bank-filters"><input type="search" id="q" aria-label="搜索试卷" placeholder="搜索试卷名称或编号"><select id="source" aria-label="题库来源"><option value="">全部来源</option><option value="xianyu">闲鱼真题</option><option value="toeflhub">toeflhub</option></select><select id="status" aria-label="练习状态"><option value="">全部状态</option><option value="active">进行中</option><option value="submitted">有已完成记录</option><option value="new">未开始</option></select><label class="field-inline"><input type="checkbox" id="fully-keyed">客观题答案齐全</label><span id="exam-count" role="status"></span></div>
+<div class="paper-grid" id="exam-list" data-materials="{{ 1 if has_materials else 0 }}"></div><div class="pager" id="pager"></div>
+{% endblock %}
+{% block scripts %}<script type="module" src="/static/js/library.js"></script>{% endblock %}

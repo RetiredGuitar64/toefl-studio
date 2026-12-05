@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% block page %}report{% endblock %}
+{% block page_class %}page-wide{% endblock %}
+{% block title %}成绩报告 · {{ title }}{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>成绩报告</h1>
+    <div class="sub">{{ title }}</div>
+  </div>
+  <div class="row">
+    <a class="btn" href="/library">试卷库</a>
+    <a class="btn" href="/history">历史记录</a>
+  </div>
+</div>
+<div class="card" id="summary"></div>
+<div class="grid" id="breakdown" style="margin-top:16px"></div>
+<div id="review" style="margin-top:16px"></div>
+{% endblock %}
+{% block scripts %}
+<script>document.body.dataset.attempt = "{{ attempt_id }}";</script>
+<script type="module" src="{{ url_for('static', filename='js/report.js') }}"></script>
+{% endblock %}

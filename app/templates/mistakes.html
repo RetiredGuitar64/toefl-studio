@@ -1,0 +1,92 @@
+{% extends "base.html" %}
+{% block page %}mistakes{% endblock %}
+{% block title %}错题本 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>错题本</h1>
+    <div class="sub">客观题答错自动收录；记录错误次数、正确次数、最近练习时间与历史答案</div>
+  </div>
+  <div class="row">
+    <select id="section">
+      <option value="">全部科目</option>
+      <option value="READING">Reading</option>
+      <option value="LISTENING">Listening</option>
+      <option value="WRITING">Writing</option>
+    </select>
+    <select id="task"><option value="">全部题型</option></select>
+    <button class="btn btn-primary" id="practice-wrong">练习错题</button>
+  </div>
+</div>
+<div class="card">
+  <table class="data">
+    <thead><tr><th>题型</th><th>题目</th><th class="num">错</th><th class="num">对</th>
+      <th>最近练习</th><th></th></tr></thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import { retryButton, get, del, post, el, clear, toast, fmtDate, confirmDialog } from "/static/js/api.js";
+
+  const catalog = await get("/api/practice/catalog");
+  const taskSel = document.getElementById("task");
+  for (const t of catalog.tasks) taskSel.appendChild(el("option", { value: t.slug }, t.label_en));
+
+  let firstTask;
+  async function load() {
+    const section = document.getElementById("section").value;
+    const task = taskSel.value;
+    const qs = new URLSearchParams();
+    if (section) qs.set("section", section);
+    if (task) qs.set("task_type", task);
+    const data = await get(`/api/mistakes?${qs}`);
+    firstTask = data.mistakes[0]?.task_type;
+    document.getElementById("practice-wrong").disabled=!firstTask;
+    const rows = document.getElementById("rows");
+    clear(rows);
+    const empty = document.getElementById("empty");
+    clear(empty);
+    if (!data.mistakes.length) {
+      empty.appendChild(el("div", { class: "empty" }, "错题本还是空的"));
+      return;
+    }
+    for (const m of data.mistakes) {
+      rows.appendChild(el("tr", {},
+        el("td", {}, el("div", {}, m.label_en), el("div", { class: "small muted" }, m.label_zh)),
+        el("td", {},
+          el("div", { class: "small" }, m.snippet || "（无可预览文本）"),
+          el("div", { class: "small muted" }, m.exam_title || "")),
+        el("td", { class: "num" }, m.wrong_count),
+        el("td", { class: "num" }, m.right_count),
+        el("td", {}, fmtDate(m.last_practiced_at)),
+        el("td", {},
+          retryButton(m.qid,m.task_type),
+          " ",
+          el("button", {
+            class: "btn btn-sm", onclick: async () => {
+              const res = await post("/api/bookmarks", { question_id: m.qid });
+              toast(res.bookmarked ? "已加入收藏" : "已取消收藏");
+            }
+          }, "收藏"), " ",
+          el("button", {
+            class: "btn btn-sm btn-danger", onclick: async () => {
+              if (!(await confirmDialog("移出错题本？"))) return;
+              await del(`/api/mistakes/${m.qid}`);
+              load();
+            }
+          }, "已掌握"))));
+    }
+  }
+
+  document.getElementById("section").addEventListener("change", load);
+  taskSel.addEventListener("change", load);
+  document.getElementById("practice-wrong").addEventListener("click", () => {
+    const task = taskSel.value || firstTask;
+    location.href = `/practice?task=${task}&scope=wrong`;
+  });
+  await load();
+</script>
+{% endblock %}

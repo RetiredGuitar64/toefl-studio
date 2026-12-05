@@ -1,0 +1,76 @@
+{% extends "base.html" %}
+{% block page %}history{% endblock %}
+{% block title %}历史记录 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>历史考试记录</h1>
+    <div class="sub">每次作答都是独立记录，同一套题可无限次重考</div>
+  </div>
+  <div class="row">
+    <select id="status">
+      <option value="">全部状态</option>
+      <option value="submitted">已交卷</option>
+      <option value="active">进行中</option>
+    </select>
+  </div>
+</div>
+<div class="card">
+  <table class="data">
+    <thead>
+      <tr><th>开始时间</th><th>名称</th><th>模式</th><th class="num">评分单位</th>
+        <th class="num">可判分</th><th class="num">得分</th><th class="num">得分率</th><th>状态</th><th></th></tr>
+    </thead>
+    <tbody id="rows"></tbody>
+  </table>
+  <div id="empty"></div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import { get, del, el, clear, toast, fmtDate, fmtDuration, pct, confirmDialog } from "/static/js/api.js";
+
+  async function load() {
+    const status = document.getElementById("status").value;
+    const data = await get(`/api/attempts?limit=200${status ? `&status=${status}` : ""}`);
+    const rows = document.getElementById("rows");
+    clear(rows);
+    const empty = document.getElementById("empty");
+    clear(empty);
+    if (!data.attempts.length) {
+      empty.appendChild(el("div", { class: "empty" }, "暂无记录"));
+      return;
+    }
+    for (const a of data.attempts) {
+      const tr = el("tr", {},
+        el("td", {}, fmtDate(a.started_at)),
+        el("td", {}, a.title || "—"),
+        el("td", {}, el("span", { class: "badge" }, a.mode)),
+        el("td", { class: "num" }, a.total_units),
+        el("td", { class: "num" }, a.keyed_units),
+        el("td", { class: "num" }, a.status === "submitted" ? a.correct_units : "—"),
+        el("td", { class: "num" }, a.status==="submitted" ? pct(a.accuracy) : "—"),
+        el("td", {}, a.status === "submitted"
+          ? el("span", { class: "badge badge-ok" }, "已交卷")
+          : el("span", { class: "badge badge-warn" }, "进行中")),
+        el("td", {},
+          a.status === "submitted"
+            ? el("a", { class: "btn btn-sm", href: `/report/${a.id}` }, "报告")
+            : el("a", { class: "btn btn-sm btn-primary", href: `/exam/${a.id}` }, "继续"),
+          " ",
+          el("button", {
+            class: "btn btn-sm btn-danger",
+            onclick: async () => {
+              if (!(await confirmDialog("删除这条作答记录及其答案、录音？"))) return;
+              await del(`/api/attempts/${a.id}`);
+              toast("已删除");
+              load();
+            }
+          }, "删除")));
+      rows.appendChild(tr);
+    }
+  }
+  document.getElementById("status").addEventListener("change", load);
+  await load();
+</script>
+{% endblock %}

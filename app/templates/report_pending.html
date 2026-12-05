@@ -1,0 +1,13 @@
+{% extends "base.html" %}
+{% block page %}report{% endblock %}
+{% block title %}成绩待生成 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="empty">
+  <h1>还没有成绩报告</h1>
+  <p>{{ message }}</p>
+  <div class="row" style="justify-content:center">
+    <a class="btn btn-primary" href="/exam/{{ attempt_id }}">继续作答</a>
+    <a class="btn" href="/history">历史记录</a>
+  </div>
+</div>
+{% endblock %}

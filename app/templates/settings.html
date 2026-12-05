@@ -1,0 +1,144 @@
+{% extends "base.html" %}
+{% block page %}settings{% endblock %}
+{% block title %}考试设置 · 2026 新托福本地模考{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <h1>考试设置</h1>
+    <div class="sub">计时参数统一保存在 config/exam_rules.json，预设见 config/timing_presets.json</div>
+  </div>
+</div>
+
+<div class="grid grid-2" style="align-items:start">
+  <div class="card">
+    <h3>计时预设</h3>
+    <div class="grid" style="gap:10px" id="preset-list"></div>
+    <p class="small muted" style="margin-top:12px">
+      标准模拟使用 config/exam_rules.json 原值；TOEFL Hub 风格把 Reading Module 1 设为 1080 秒、
+      Module 2 设为 480 秒、Build a Sentence 设为 360 秒；自定义可在右侧逐项修改。
+    </p>
+    <p class="small muted">阅读专项建议每篇填词 2 分 30 秒、日常阅读两题 1 分 30 秒或三题 2 分 30 秒、学术阅读 5 分钟。模考在同一模块内共用时间。</p>
+    <p class="small muted">
+      阅读模块时间、听力逐题秒数、组句时间与口语逐题时间属于综合公开考试说明与模考经验制定的模拟预设，
+      并非所有真实考试场次的固定参数。
+    </p>
+  </div>
+
+  <div class="card">
+    <h3>全局默认</h3>
+    <div class="grid" style="gap:10px">
+      <label class="field"><span>默认计时模式</span>
+        <select id="default-mode">
+          <option value="strict">严格计时</option>
+          <option value="relaxed">宽松计时</option>
+          <option value="untimed">无限时</option>
+        </select>
+      </label>
+      <label class="field-inline"><input type="checkbox" id="default-clock"> <span>默认显示倒计时</span></label>
+      <label class="field-inline"><input type="checkbox" id="default-pause"> <span>专项练习默认允许暂停</span></label>
+      <label class="field-inline"><input type="checkbox" id="default-instant"> <span>专项练习默认逐题即时批改</span></label>
+    </div>
+    <div class="row" style="margin-top:14px"><button class="btn btn-primary" id="save-defaults">保存默认项</button></div>
+  </div>
+</div>
+
+<div class="card" style="margin-top:16px">
+  <h3>时间参数（秒）
+    <span class="row">
+      <button class="btn btn-sm" id="reset-rules">恢复标准值</button>
+      <button class="btn btn-sm btn-primary" id="save-rules">保存为自定义</button>
+    </span>
+  </h3>
+  <div class="grid grid-3" id="rules-form" style="gap:12px"></div>
+  <p class="small muted" style="margin-top:12px">
+    口语逐题录音时长（listen_repeat / interview）以逗号分隔，题目超出时会循环使用。
+  </p>
+</div>
+{% endblock %}
+{% block scripts %}
+<script type="module">
+  import { get, post, el, clear, toast } from "/static/js/api.js";
+
+  const data = await get("/api/rules");
+  const settings = (await get("/api/settings")).settings;
+
+  const presetList = document.getElementById("preset-list");
+  for (const [key, p] of Object.entries(data.presets.presets)) {
+    const active = data.preset === key;
+    presetList.appendChild(el("div", {
+      class: "card tight",
+      style: active ? "border-color: var(--accent); background: var(--accent-soft)" : ""
+    },
+      el("div", { class: "row", style: "justify-content:space-between" },
+        el("strong", {}, p.label),
+        el("button", {
+          class: `btn btn-sm ${active ? "" : "btn-primary"}`,
+          onclick: async () => {
+            await post("/api/rules", { preset: key });
+            toast("已切换计时预设");
+            location.reload();
+          }
+        }, active ? "当前使用" : "使用此预设")),
+      el("div", { class: "small muted" }, p.description || "")));
+  }
+
+  document.getElementById("default-mode").value = settings.timing_mode || (settings.strict_mode === false ? "relaxed" : "strict");
+  document.getElementById("default-clock").checked = settings.show_clock !== false;
+  document.getElementById("default-pause").checked = !!settings.pause_allowed;
+  document.getElementById("default-instant").checked = !!settings.instant_feedback;
+
+  document.getElementById("save-defaults").addEventListener("click", async () => {
+    await post("/api/settings", {
+      timing_mode: document.getElementById("default-mode").value,
+      strict_mode: document.getElementById("default-mode").value === "strict",
+      show_clock: document.getElementById("default-clock").checked,
+      pause_allowed: document.getElementById("default-pause").checked,
+      instant_feedback: document.getElementById("default-instant").checked
+    });
+    toast("已保存默认项");
+  });
+
+  const form = document.getElementById("rules-form");
+  const inputs = {};
+  const ruleLabels = {
+    "reading.module_1": "阅读第一模块（35 题）", "reading.module_1_short": "阅读第一模块（20 题短卷）",
+    "reading.module_1_extended": "加长模块（自定义 / Hub）", "reading.module_2": "阅读第二模块",
+    "reading.complete_words_recommended": "单词补全（每篇）", "reading.daily_life_short_recommended": "日常阅读（1–2 题）",
+    "reading.daily_life_recommended": "日常阅读（3 题及以上）", "reading.academic_passage_recommended": "学术阅读（每篇）"
+  };
+  function renderRules(flat) {
+    clear(form);
+    Object.entries(flat).forEach(([path, value]) => {
+      const isArray = Array.isArray(value);
+      const input = el("input", {
+        type: isArray ? "text" : "number",
+        min: isArray ? null : "0",
+        step: isArray ? null : "1",
+        value: isArray ? value.join(", ") : value
+      });
+      inputs[path] = { input, isArray };
+      form.appendChild(el("label", { class: "field" },
+        el("span", { class: "mono small" }, ruleLabels[path] || path), input));
+    });
+  }
+  renderRules({ ...data.flat, ...data.custom });
+
+  document.getElementById("reset-rules").addEventListener("click", () => renderRules(data.flat));
+
+  document.getElementById("save-rules").addEventListener("click", async () => {
+    const custom = {};
+    for (const [path, { input, isArray }] of Object.entries(inputs)) {
+      if (isArray) {
+        custom[path] = input.value.split(",").map((v) => Number(v.trim())).filter((v) => !Number.isNaN(v));
+      } else {
+        custom[path] = Number(input.value);
+      }
+    }
+    try {
+      await post("/api/rules", { preset: "custom", custom });
+      toast("已保存自定义计时参数");
+      location.reload();
+    } catch (err) { toast(err.message, "err"); }
+  });
+</script>
+{% endblock %}
