@@ -270,7 +270,7 @@ def _build_practice(conn, spec: Dict[str, Any], rules: Dict[str, Any], plan: Dic
     else:
         picked = question_bank.select_groups(
             conn, task_type, count,
-            order=spec.get("order") or "random",
+            order=spec.get("order"),
             exam_id=spec.get("exam_id") or "",
             module_index=spec.get("module"),
             scope=spec.get("scope") or "all",

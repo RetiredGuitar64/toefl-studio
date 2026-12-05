@@ -38,6 +38,27 @@ def first_exam(client):
     return next(e["id"] for e in client.get("/api/exams").json["exams"] if e["source"] == "toeflhub")
 
 
+def test_sequential_practice_prefers_eligible_xianyu_questions(client):
+    with db.connect() as conn:
+        qids = [conn.execute("""
+            SELECT q.id FROM questions q JOIN exams e ON e.id = q.exam_id
+            WHERE q.task_type = 'email' AND e.source = ? ORDER BY q.id LIMIT 1
+        """, (source,)).fetchone()[0] for source in ("xianyu", "toeflhub")]
+    for qid in qids:
+        client.post("/api/bookmarks", json={"question_id": qid})
+    spec = {"mode": "practice", "task_type": "email", "count": 2, "bookmarked": True, "scope": "unseen"}
+    preview = client.post("/api/practice/preview", json=spec).json
+    assert [qid for g in preview["focus"] for qid in g["question_ids"]] == qids
+    path = attempt(client, **spec)
+    state = event(client, path, "start")
+    assert [s["qids"][0] for s in state["steps"]] == qids
+    assert client.post(path + "/answer", json={"question_id": qids[0], "payload": {"text": "My reply"}}).status_code == 200
+    preview = client.post("/api/practice/preview", json={**spec, "order": "sequential"}).json
+    assert [qid for g in preview["focus"] for qid in g["question_ids"]] == qids[1:]
+    for qid in qids:
+        client.post("/api/bookmarks", json={"question_id": qid})
+
+
 def test_retry_keeps_source_module_and_cloze_range_in_history(client):
     with db.connect() as conn:
         q = conn.execute("""

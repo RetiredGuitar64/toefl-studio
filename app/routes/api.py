@@ -92,7 +92,7 @@ def practice_preview():
         return json_error("请输入 1 至 100 的题数")
     picked = question_bank.select_groups(
         conn, task_type, count,
-        order=data.get("order") or "random",
+        order=data.get("order"),
         exam_id=data.get("exam_id") or "",
         module_index=data.get("module"),
         scope=data.get("scope") or "all",

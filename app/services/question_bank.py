@@ -993,7 +993,7 @@ def task_counts(conn) -> Dict[str, int]:
         conn, "SELECT task_type, COUNT(DISTINCT group_id) n FROM questions GROUP BY task_type")}
 
 
-def select_groups(conn, task_type: str, limit_questions: int, order: str = "random",
+def select_groups(conn, task_type: str, limit_questions: int, order: Optional[str] = None,
                   exam_id: str = "", module_index: Optional[int] = None,
                   scope: str = "all", bookmarked_only: bool = False) -> List[Dict[str, Any]]:
     """按题型跨卷抽题：以“完整题组”为单位抽取，直到题目数达到目标。
@@ -1018,9 +1018,11 @@ def select_groups(conn, task_type: str, limit_questions: int, order: str = "rand
     if bookmarked_only:
         where.append("EXISTS (SELECT 1 FROM bookmarks b WHERE b.question_id = q.id)")
 
-    sql = (f"SELECT g.id gid, g.exam_id, g.module_index, g.order_index, g.question_count, q.id qid "
-           f"FROM question_groups g JOIN questions q ON q.group_id = g.id "
-           f"WHERE {' AND '.join(where)} ORDER BY g.id, q.order_index")
+    sql = (f"SELECT g.id gid, g.exam_id, g.module_index, g.order_index, q.id qid "
+           f"FROM question_groups g JOIN questions q ON q.group_id = g.id JOIN exams e ON e.id = g.exam_id "
+           f"WHERE {' AND '.join(where)} "
+           "ORDER BY CASE WHEN e.source = 'xianyu' THEN 0 ELSE 1 END, "
+           "g.exam_id, g.module_index, g.order_index, g.id, q.order_index, q.id")
     group_order: List[str] = []
     questions: Dict[str, List[str]] = {}
     info: Dict[str, Dict[str, Any]] = {}
@@ -1036,8 +1038,6 @@ def select_groups(conn, task_type: str, limit_questions: int, order: str = "rand
     if order == "random":
         rnd = random.Random()  # 每次抽题不同
         rnd.shuffle(group_order)
-    else:
-        group_order.sort(key=lambda g: (info[g]["exam_id"], info[g]["order_index"]))
 
     picked: List[Dict[str, Any]] = []
     total = 0

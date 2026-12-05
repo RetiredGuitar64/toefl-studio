@@ -44,7 +44,7 @@ def create():
         "task_type": body.get("task_type"),
         "question_id": body.get("question_id"),
         "count": body.get("count"),
-        "order": body.get("order") or "random",
+        "order": body.get("order"),
         "scope": body.get("scope") or "all",
         "bookmarked": bool(body.get("bookmarked")),
         "custom_overrides": body.get("custom_overrides") or None,
