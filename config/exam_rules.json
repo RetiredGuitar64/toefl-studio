@@ -1,0 +1,30 @@
+{
+  "reading": {
+    "module_1": 1170,
+    "module_1_short": 690,
+    "module_1_extended": 1260,
+    "module_2": 540,
+    "complete_words_recommended": 150,
+    "daily_life_short_recommended": 90,
+    "daily_life_recommended": 150,
+    "academic_passage_recommended": 300
+  },
+  "listening": {
+    "choose_response": 20,
+    "conversation": 20,
+    "announcement": 20,
+    "academic_talk": 30
+  },
+  "writing": {
+    "build_sentence": 410,
+    "build_sentence_count": 10,
+    "email": 420,
+    "academic_discussion": 600
+  },
+  "speaking": {
+    "listen_repeat": [8, 8, 10, 10, 10, 12, 12],
+    "interview": [45, 45, 45, 45],
+    "preparation": 0,
+    "beep_ms": 200
+  }
+}

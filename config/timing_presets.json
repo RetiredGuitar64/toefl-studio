@@ -1,0 +1,28 @@
+{
+  "presets": {
+    "standard": {
+      "label": "标准模拟",
+      "description": "35 题阅读首模块 19 分 30 秒，15 题的第二模块 9 分钟。",
+      "overrides": {}
+    },
+    "hub": {
+      "label": "TOEFL Hub 风格",
+      "description": "阅读 Module 1 1080 秒、Module 2 480 秒、Build a Sentence 360 秒，其余与标准一致。",
+      "overrides": {
+        "reading.module_1": 1080,
+        "reading.module_1_extended": 1260,
+        "reading.module_2": 480,
+        "writing.build_sentence": 360
+      }
+    },
+    "custom": {
+      "label": "自定义",
+      "description": "在“考试设置”里逐项修改全部时间参数，落库到 settings.custom_rules。",
+      "overrides": {}
+    }
+  },
+  "notes": [
+    "阅读模块时间、听力逐题秒数、组句时间与口语逐题时间属于综合公开考试说明与模考经验制定的模拟预设，并非所有真实考试场次的固定参数。",
+    "计时以本配置为准，不使用题库中的 duration / timerConfig 字段。"
+  ]
+}

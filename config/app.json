@@ -1,0 +1,27 @@
+{
+  "port": 8080,
+  "host": "127.0.0.1",
+  "bank_source": "conv-24/TOEFLHUB_exams_LOCALIZED.json",
+  "bank_source_fallback": ["conv-24/TOEFLHUB_exams_ALL.json"],
+  "media_root": "conv-24/assets_dl",
+  "media_root_fallback": ["assets", "conv-24/assets"],
+  "database": "data/database.sqlite3",
+  "answer_key_overrides": "config/answer_key_overrides.json",
+  "estimate_scale": {
+    "enabled": false,
+    "note": "练习估分（非官方 ETS 换算）。按题型正确率线性映射到 1–6 分档，间隔 0.5，仅用于自测参考。",
+    "bands": [
+      [0.00, 1.0],
+      [0.20, 1.5],
+      [0.30, 2.0],
+      [0.42, 2.5],
+      [0.54, 3.0],
+      [0.64, 3.5],
+      [0.74, 4.0],
+      [0.82, 4.5],
+      [0.90, 5.0],
+      [0.96, 5.5],
+      [1.01, 6.0]
+    ]
+  }
+}
