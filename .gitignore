@@ -1,0 +1,35 @@
+# Local question banks, recordings, answers and study history
+/conv-24/
+/data/
+/assets/
+/TOEFLHUB_exams*.json
+/config/answer_key_overrides.json
+/config/listening_*.json
+/config/writing_samples.json
+*.sqlite
+*.sqlite3
+*.db
+*-wal
+*-shm
+
+# Source-specific extraction scripts and transcriptions for the private archive
+/tools/xianyu/*
+!/tools/xianyu/common.py
+!/tools/xianyu/materials.py
+!/tools/xianyu/listening_scans.py
+/docs/complete-the-words-*.png
+/app/static/img/library.jpg
+
+# Local configuration and generated files
+.env
+.env.*
+!.env.example
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.ruff_cache/
+.coverage
+htmlcov/
+*.log
+.DS_Store
