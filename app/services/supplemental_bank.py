@@ -4,6 +4,7 @@ import json
 from collections import Counter
 
 from .. import config, db
+from . import listening_clips
 
 
 def dumps(value):
@@ -18,7 +19,10 @@ def sync(conn, force=False):
     contents = {s: path.read_bytes() for s, path in files if path.exists()}
     if not contents:
         return
-    signature = hashlib.sha256(b"".join(s.encode() + bytes(1) + b for s, b in contents.items())).hexdigest()
+    clips = listening_clips.prepare(directory) if "LISTENING" in contents else {}
+    digest = hashlib.sha256(b"".join(s.encode() + bytes(1) + b for s, b in contents.items()))
+    digest.update(dumps(sorted(clips.items())).encode())
+    signature = digest.hexdigest()
     if not force and signature == config.get_setting(conn, "xianyu_index_v2"):
         return
     by_exam = {}
@@ -52,12 +56,21 @@ def sync(conn, force=False):
                     identities[digest] += 1
                     qids.append(f"{sid}-{digest}-{identities[digest]}")
                 gid = "g-" + qids[0]
+                stimulus = group.get("stimulus") or {}
+                individual_clips = task == "choose_response" and all(qid in clips for qid in qids)
+                if individual_clips:
+                    stimulus = {"kind": "none"}
+                elif gid in clips:
+                    stimulus = {"kind": "audio_scene", "audio": clips[gid]}
                 module = int(group.get("module") or 1)
                 unit_total = 0
                 questions = group["questions"]
                 for qi, question in enumerate(questions, 1):
                     render = question["render"]
                     qid = qids[qi - 1]
+                    media = question.get("media") or {}
+                    if individual_clips:
+                        media = {**media, "audio": clips[qid]}
                     obj = task in OBJECTIVE_TASKS
                     units = render["blank_count"] if task == "complete_words" else 1
                     unit_total += units
@@ -79,13 +92,33 @@ def sync(conn, force=False):
                         module_index,order_index,render_json,solution_json,media_json,unit_count,objective)
                         VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)""", (qid, gid, exam_id, sid, section, task, task,
                         module, qi, dumps(render), dumps(solution),
-                        dumps(question.get("media") or {}), units, obj))
+                        dumps(media), units, obj))
                 conn.execute("""INSERT INTO question_groups(id,exam_id,section_id,section_type,client_type,task_type,
                     module_index,order_index,stimulus_json,intro_json,solution_json,question_count,unit_count)
                     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)""", (gid, exam_id, sid, section, task, task, module, gi,
-                    dumps(group.get("stimulus") or {}), dumps(group.get("intro") or {}),
+                    dumps(stimulus), dumps(group.get("intro") or {}),
                     dumps(group.get("solution") or {}), len(questions), unit_total))
     conn.execute("""DELETE FROM answer_keys WHERE source='xianyu'
                     AND NOT EXISTS (SELECT 1 FROM questions WHERE id=answer_keys.question_id)""")
+    # Older active plans treated each question in a whole-paper recording as
+    # separate playback. A clipped conversation now plays once for its group.
+    for row in conn.execute("SELECT id, plan_json FROM attempts WHERE status='active'"):
+        plan = json.loads(row["plan_json"])
+        shared = set()
+        for step in plan["steps"]:
+            gid = step["group_id"]
+            if gid in clips and "media_key" in step:
+                old_key = step.pop("media_key")
+                shared.add(gid)
+                conn.execute("""INSERT OR IGNORE INTO attempt_steps(attempt_id,sid,status,media_played)
+                    SELECT attempt_id,?,'active',1 FROM attempt_steps
+                    WHERE attempt_id=? AND sid=? AND media_played=1""", ("m:" + gid, row["id"], "m:" + old_key))
+        if shared:
+            for section in plan["sections"]:
+                for module in section["modules"]:
+                    for step in module["steps"]:
+                        if step["group_id"] in shared:
+                            step.pop("media_key", None)
+            conn.execute("UPDATE attempts SET plan_json=? WHERE id=?", (dumps(plan), row["id"]))
     refresh_key_counts(conn)
     config.set_setting(conn, "xianyu_index_v2", signature)

@@ -176,13 +176,26 @@ def test_xianyu_sources_and_recording_clock(client):
                    timing={"mode":"strict"})
     first = event(client, path, "start")
     step = first["steps"][0]
-    stimulus = first["groups"][step["group_id"]]["stimulus"]
-    assert stimulus["audio_scope"] == "full_recording"
-    response = client.get("/media/" + stimulus["audio"], headers={"Range": "bytes=32-39"})
+    assert not first["groups"][step["group_id"]]["stimulus"].get("audio")
+    clip = first["items"][step["qids"][0]]["media"]["audio"]
+    response = client.get("/media/" + clip, headers={"Range": "bytes=32-39"})
     assert response.status_code == 206 and len(response.data) == 8
     assert not first["current"]["clock"]["started"]
     heard = event(client, path, "media_ended", sid=step["sid"])
     assert heard["current"]["clock"]["started"]
     second = event(client, path, "next")
-    assert second["current"]["sid"] != step["sid"]
+    second_qid = second["steps"][second["current"]["pos"]]["qids"][0]
+    assert second["items"][second_qid]["media"]["audio"] != clip
     assert not second["current"]["clock"]["started"]
+
+    conversation = attempt(client, mode="practice", exam_id="xianyu-07-04", task_type="conversation",
+                           count=1, timing={"mode": "strict"})
+    state = event(client, conversation, "start")
+    group_id = state["steps"][0]["group_id"]
+    shared = state["groups"][group_id]["stimulus"]
+    assert shared["audio"] != clip and "audio_scope" not in shared
+    assert client.get("/media/" + shared["audio"], headers={"Range": "bytes=0-7"}).status_code == 206
+    event(client, conversation, "media_ended", sid=state["current"]["sid"])
+    following = event(client, conversation, "next")
+    assert following["steps"][following["current"]["pos"]]["group_id"] == group_id
+    assert following["current"]["clock"]["started"]
