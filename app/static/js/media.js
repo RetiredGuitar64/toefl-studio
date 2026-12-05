@@ -12,8 +12,9 @@ export class Media {
     this.index = 0;
   }
 
-  mount(container, sources, { control = true, kind = "audio" } = {}) {
+  mount(container, sources, { control = true, kind = "audio", endCue = null } = {}) {
     this.sources = sources.filter(Boolean);
+    this.endCue = endCue;
     this.index = 0;
     this.wrapper = document.createElement("div");
     this.wrapper.className = "media-wrapper";
@@ -28,15 +29,17 @@ export class Media {
 
   _build(kind, control) {
     this.element?.remove();
-    const src = this.sources[this.index];
-    const isVideo = /\.(mp4|webm|mov)(\?|$)/i.test(src);
+    const cue = this.index === this.sources.length;
+    const src = cue ? this.endCue : this.sources[this.index];
+    const isVideo = !cue && /\.(mp4|webm|mov)(\?|$)/i.test(src);
     const node = document.createElement(isVideo ? "video" : "audio");
-    node.src = `/media/${encodeURIComponent(src).replace(/%2F/g, "/")}`;
+    node.src = cue ? src : `/media/${encodeURIComponent(src).replace(/%2F/g, "/")}`;
     node.preload = "auto";
     node.className = isVideo ? "scene-video" : "audio-player";
-    if (control) node.controls = !this.strict;
-    else node.controls = false;
-    node.addEventListener("ended", () => this._ended());
+    node.controls = control && !this.strict && !cue;
+    node.addEventListener("ended", () => {
+      if (this.element === node) this._ended();
+    });
     node.addEventListener("error", () => this._error());
     node.addEventListener("timeupdate", () => this.onTime(node.currentTime, node.duration));
     if (this.strict) {
@@ -49,7 +52,7 @@ export class Media {
   }
 
   _ended() {
-    if (this.index + 1 < this.sources.length) {
+    if (this.index + 1 < this.sources.length || (this.endCue && this.index + 1 === this.sources.length)) {
       this.index += 1;
       this._build(this.element.tagName.toLowerCase() === "video" ? "video" : "audio", true);
       this.play();
@@ -91,7 +94,7 @@ export class Media {
     this.play();
   }
   setRate(rate) { if (this.element && this.allowRate) this.element.playbackRate = rate; }
-  destroy() { this.pause(); this.wrapper?.remove(); }
+  destroy() { this.pause(); this.element = null; this.wrapper?.remove(); }
 }
 
 function textBlock(text, cls) {

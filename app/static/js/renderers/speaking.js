@@ -9,7 +9,8 @@ export function renderSpeaking(ctx) {
   const item = items[0], intro = group?.intro || {};
   const endpoint = "/api/attempts/"+state.attempt.id+"/recordings/"+item.qid;
   const wrap = el("div",{class:"center-card"});
-  const title = step.task_type==="listen_repeat"?"Listen and Repeat":"Take an Interview";
+  const repeat = step.task_type === "listen_repeat";
+  const title = repeat ? "Listen and Repeat" : "Take an Interview";
   const scene = el("div",{class:"scene-card"},el("h2",{},title));
   if(item.render.prompt && !item.media.audio && !item.media.video) {
     scene.append(el("p",{class:"q-text"},item.render.prompt),el("p",{class:"small muted"},"原题为文字材料，请按题面回答。"));
@@ -26,7 +27,12 @@ export function renderSpeaking(ctx) {
   let answering=!!state.current.clock?.started;
   const sources = [...new Set([...(step.question_index ? [] : [intro.audio,intro.narration]),item.media.audio,item.media.video].filter(Boolean))];
   const media = new Media({strict:ctx.strict,allowRate:ctx.practice});
-  if(sources.length) media.mount(player,sources,{control:false});
+  if(sources.length) media.mount(player,sources,{
+    control:false,
+    // One track with two seconds of silence and a 200 ms tone. Its ended event
+    // opens the response window for both microphone and oral-only practice.
+    endCue: repeat ? new URL("../../audio/repeat-cue.wav", import.meta.url).href : null
+  });
   const addButton = (label, handler, primary=false) => controls.append(el("button",{class:"btn "+(primary?"btn-primary":""),onclick:handler},label));
   function releaseMic() {stream?.getTracks().forEach(t=>t.stop());stream=null;}
   function showSaved() {
@@ -100,7 +106,7 @@ export function renderSpeaking(ctx) {
     }
     deviceChoices.set(state.attempt.id, oralOnly ? "oral" : "mic");
     if(sources.length && !answering) {
-      status.textContent="请听题。播放结束后开始作答。";
+      status.textContent=repeat ? "请听原句。句末停顿 2 秒，听到提示音后开始复述。" : "请听题。播放结束后开始作答。";
       await media.play();
     }else {
       try {await respond();}
