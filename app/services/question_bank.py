@@ -993,6 +993,27 @@ def task_counts(conn) -> Dict[str, int]:
         conn, "SELECT task_type, COUNT(DISTINCT group_id) n FROM questions GROUP BY task_type")}
 
 
+def _unseen_filter(task_type: str) -> str:
+    seen = "SELECT question_id FROM attempt_answers"
+    if task_type in ("listen_repeat", "interview"):
+        # Oral-only practice can advance without ever posting an answer. Look
+        # at the actual step and response clock; submitting also locks unopened
+        # steps, so a lock alone is not evidence of practice.
+        seen += """
+            UNION ALL
+            SELECT json_extract(step.value, '$.qids[0]')
+            FROM attempts a CROSS JOIN json_each(a.plan_json, '$.steps') step
+            WHERE json_extract(step.value, '$.clock_kind') = 'record'
+              AND (EXISTS (SELECT 1 FROM attempt_steps clock WHERE clock.attempt_id = a.id
+                           AND clock.sid = 'c:' || json_extract(step.value, '$.clock_id')
+                           AND clock.started_at IS NOT NULL)
+                OR EXISTS (SELECT 1 FROM attempt_steps progress WHERE progress.attempt_id = a.id
+                           AND progress.sid = 's:' || json_extract(step.value, '$.sid')
+                           AND progress.status = 'done'))
+        """
+    return f"q.id NOT IN ({seen})"
+
+
 def select_groups(conn, task_type: str, limit_questions: int, order: Optional[str] = None,
                   exam_id: str = "", module_index: Optional[int] = None,
                   scope: str = "all", bookmarked_only: bool = False) -> List[Dict[str, Any]]:
@@ -1012,7 +1033,7 @@ def select_groups(conn, task_type: str, limit_questions: int, order: Optional[st
     if scope == "keyed":
         where.append("q.objective = 1 AND q.keyed = 1")
     elif scope == "unseen":
-        where.append("NOT EXISTS (SELECT 1 FROM attempt_answers a WHERE a.question_id = q.id)")
+        where.append(_unseen_filter(task_type))
     elif scope == "wrong":
         where.append("EXISTS (SELECT 1 FROM mistakes m WHERE m.question_id = q.id)")
     if bookmarked_only:
@@ -1051,9 +1072,8 @@ def select_groups(conn, task_type: str, limit_questions: int, order: Optional[st
 
 def available_count(conn, task_type: str, exam_id: str = "", module_index: Optional[int] = None,
                     scope: str = "all") -> int:
-    where = ["task_type = ?"] if exam_id or not module_index else ["task_type = ?"]
     params: List[Any] = [task_type]
-    sql = "SELECT COUNT(*) FROM questions WHERE task_type = ?"
+    sql = "SELECT COUNT(*) FROM questions q WHERE task_type = ?"
     if exam_id:
         sql += " AND exam_id = ?"
         params.append(exam_id)
@@ -1063,7 +1083,7 @@ def available_count(conn, task_type: str, exam_id: str = "", module_index: Optio
     if scope == "keyed":
         sql += " AND objective=1 AND keyed=1"
     elif scope == "unseen":
-        sql += " AND id NOT IN (SELECT question_id FROM attempt_answers)"
+        sql += " AND " + _unseen_filter(task_type)
     elif scope == "wrong":
         sql += " AND id IN (SELECT question_id FROM mistakes)"
     return int(db.one_value(conn, sql, params, default=0))

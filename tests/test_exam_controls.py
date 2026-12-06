@@ -38,6 +38,39 @@ def first_exam(client):
     return next(e["id"] for e in client.get("/api/exams").json["exams"] if e["source"] == "toeflhub")
 
 
+@pytest.mark.parametrize("task", ["listen_repeat", "interview"])
+def test_unseen_speaking_uses_oral_progress_without_recordings(client, monkeypatch, task):
+    spec = {"mode": "practice", "exam_id": first_exam(client), "task_type": task,
+            "count": 1, "scope": "unseen", "timing": {"mode": "strict"}}
+
+    def preview():
+        groups = client.post("/api/practice/preview", json=spec).json["focus"]
+        return [qid for group in groups for qid in group["question_ids"]]
+
+    def remaining():
+        tasks = client.get("/api/practice/catalog").json["tasks"]
+        return next(t["unseen"] for t in tasks if t["slug"] == task)
+
+    now = [1000.0]
+    monkeypatch.setattr(db, "now", lambda: now[0])
+    original, count = preview(), remaining()
+    path = attempt(client, **spec)
+    event(client, path, "start")
+    assert preview() == original
+    state = event(client, path, "next")
+    event(client, path, "media_ended", sid=state["current"]["sid"])
+    now[0] += state["steps"][1]["record_seconds"] + 1
+    event(client, path, "item_timeout", sid=state["current"]["sid"])
+    event(client, path, "module_submit")
+    assert remaining() == count - 2
+    assert preview() == original[2:]
+    retry = attempt(client, **spec)
+    assert [s["qids"][0] for s in client.get(retry).json["state"]["steps"]] == original[2:]
+    assert client.delete(retry).status_code == 200
+    assert client.delete(path).status_code == 200
+    assert preview() == original and remaining() == count
+
+
 def test_sequential_practice_prefers_eligible_xianyu_questions(client):
     with db.connect() as conn:
         qids = [conn.execute("""
