@@ -31,7 +31,7 @@ export function renderSpeaking(ctx) {
     control:false,
     // One track with two seconds of silence and a 200 ms tone. Its ended event
     // opens the response window for both microphone and oral-only practice.
-    endCue: repeat ? new URL("../../audio/repeat-cue.wav", import.meta.url).href : null
+    endCue: repeat && !item.media.embedded_response_cue ? new URL("../../audio/repeat-cue.wav", import.meta.url).href : null
   });
   const addButton = (label, handler, primary=false) => controls.append(el("button",{class:"btn "+(primary?"btn-primary":""),onclick:handler},label));
   function releaseMic() {stream?.getTracks().forEach(t=>t.stop());stream=null;}
@@ -106,7 +106,7 @@ export function renderSpeaking(ctx) {
     }
     deviceChoices.set(state.attempt.id, oralOnly ? "oral" : "mic");
     if(sources.length && !answering) {
-      status.textContent=repeat ? "请听原句。句末停顿 2 秒，听到提示音后开始复述。" : "请听题。播放结束后开始作答。";
+      status.textContent=repeat ? "请听原句，听到提示音后开始复述。" : "请听题。播放结束后开始作答。";
       await media.play();
     }else {
       try {await respond();}

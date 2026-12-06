@@ -12,8 +12,9 @@ import wave
 from .. import config
 
 
-def prepare(directory):
-    manifest = json.loads((config.CONFIG_DIR / "xianyu-listening-segments.json").read_text())
+def prepare(directory, manifest=None):
+    if manifest is None:
+        manifest = json.loads((config.CONFIG_DIR / "xianyu-listening-segments.json").read_text())
     media = directory / "media"
     available = {}
     for recording, segments in manifest.items():

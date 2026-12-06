@@ -20,8 +20,14 @@ def sync(conn, force=False):
     if not contents:
         return
     clips = listening_clips.prepare(directory) if "LISTENING" in contents else {}
+    # Source hashes identify the exact recordings whose response tone is already
+    # audible. Keep speech only so the normal two-second gap starts at sentence end.
+    repeat_ends = json.loads((config.CONFIG_DIR / "repeat-prompt-ends.json").read_text()) if "SPEAKING" in contents else {}
+    repeat_segments = {name: {"xianyu/" + name: [0, end]} for name, end in repeat_ends.items()}
+    repeat_clips = listening_clips.prepare(directory, repeat_segments)
     digest = hashlib.sha256(b"".join(s.encode() + bytes(1) + b for s, b in contents.items()))
     digest.update(dumps(sorted(clips.items())).encode())
+    digest.update(dumps([repeat_ends, sorted(repeat_clips.items())]).encode())
     signature = digest.hexdigest()
     if not force and signature == config.get_setting(conn, "xianyu_index_v2"):
         return
@@ -71,6 +77,12 @@ def sync(conn, force=False):
                     media = question.get("media") or {}
                     if individual_clips:
                         media = {**media, "audio": clips[qid]}
+                    elif task == "listen_repeat" and media.get("audio"):
+                        audio = media["audio"]
+                        if audio in repeat_clips:
+                            media = {**media, "audio": repeat_clips[audio]}
+                        elif audio.removeprefix("xianyu/") in repeat_ends:
+                            media = {**media, "embedded_response_cue": True}
                     obj = task in OBJECTIVE_TASKS
                     units = render["blank_count"] if task == "complete_words" else 1
                     unit_total += units
