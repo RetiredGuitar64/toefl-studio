@@ -3,6 +3,7 @@ import { el, wordCount, fmtDuration, post, toast, retryButton } from "../api.js"
 import { sentenceText } from "./writing.js";
 import { renderMaterial } from "./reading.js";
 import { originLabel } from "../origin.js";
+import { boostListeningVolume } from "../listening-volume.js";
 
 const TASK_ZH = {
   complete_words: "单词补全", daily_life: "日常阅读", academic_passage: "学术阅读",
@@ -115,7 +116,8 @@ function renderQuestion(item) {
   }
   const box = el("div", { class: "q-block" });
   const audio = item.media?.audio || item.group?.stimulus?.audio;
-  if (audio) box.appendChild(el("audio", { src: "/media/"+encodeURIComponent(audio), controls: true, preload:"none", class: "audio-player" }));
+  if (audio) box.appendChild(el("audio", { src: "/media/"+encodeURIComponent(audio), controls: true, preload:"none",
+    class: "audio-player", onplaying: boostListeningVolume }));
   box.appendChild(el("div", { class: "q-text" }, render.question || ""));
   const correct = labelsOf(item.answer_key);
   const options = el("div", { class: "options" });

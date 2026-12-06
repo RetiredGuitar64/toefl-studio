@@ -1,6 +1,7 @@
 // Play the shared stimulus once in a mock. Persist completion before starting the response clock.
 import { el, clear, toast } from "../api.js";
 import { Media } from "../media.js";
+import { boostListeningVolume } from "../listening-volume.js";
 
 export function renderListening(ctx) {
   const { step, items, group, practice, state } = ctx;
@@ -10,6 +11,7 @@ export function renderListening(ctx) {
   const quick = step.task_type === "choose_response";
   const played = Boolean(state.media_played[step.media_key || step.group_id]);
   const wrap = el("div", { class: "center-card" });
+  wrap.addEventListener("playing", boostListeningVolume, true);
   const mediaHost = el("div", { class: "media-stage" });
   const caption = el("p", { class: "small muted", role: "status" });
   const image = item.media?.image || stimulus.image || intro.image;
