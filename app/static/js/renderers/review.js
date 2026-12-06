@@ -3,7 +3,7 @@ import { el, wordCount, fmtDuration, post, toast, retryButton } from "../api.js"
 import { sentenceText } from "./writing.js";
 import { renderMaterial } from "./reading.js";
 import { originLabel } from "../origin.js";
-import { boostListeningVolume } from "../listening-volume.js";
+import { addVolumeControl } from "../listening-volume.js";
 
 const TASK_ZH = {
   complete_words: "单词补全", daily_life: "日常阅读", academic_passage: "学术阅读",
@@ -111,13 +111,16 @@ function renderQuestion(item) {
     const box = el("div", { class: "q-block" });
     if (item.media?.audio) box.appendChild(el("audio", { src: `/media/${item.media.audio}`, controls: "true", preload:"none", class: "audio-player" }));
     if (item.media?.video) box.appendChild(el("video", { src: `/media/${item.media.video}`, controls: "true", preload:"none", style: "max-width:100%;border-radius:8px" }));
+    if (item.media?.audio || item.media?.video) addVolumeControl(box);
     if (item.solution?.transcript) box.appendChild(el("div", { class: "small muted" }, `原文：${item.solution.transcript}`));
     return box;
   }
   const box = el("div", { class: "q-block" });
   const audio = item.media?.audio || item.group?.stimulus?.audio;
-  if (audio) box.appendChild(el("audio", { src: "/media/"+encodeURIComponent(audio), controls: true, preload:"none",
-    class: "audio-player", onplaying: boostListeningVolume }));
+  if (audio) {
+    box.appendChild(el("audio", { src: "/media/"+encodeURIComponent(audio), controls: true, preload:"none", class: "audio-player" }));
+    addVolumeControl(box);
+  }
   box.appendChild(el("div", { class: "q-text" }, render.question || ""));
   const correct = labelsOf(item.answer_key);
   const options = el("div", { class: "options" });

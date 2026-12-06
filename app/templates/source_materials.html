@@ -16,6 +16,7 @@
 {% endblock %}
 {% block scripts %}
 <script type="module">
+import {addVolumeControl} from "/static/js/listening-volume.js";
 for (const details of document.querySelectorAll(".source-files details")) {
   details.addEventListener("toggle", () => {
     const host=details.querySelector("[data-file]");
@@ -26,6 +27,7 @@ for (const details of document.querySelectorAll(".source-files details")) {
       player.src=host.dataset.file;
       player.style.maxWidth="100%";
       host.append(player);
+      addVolumeControl(host);
     }
   });
 }

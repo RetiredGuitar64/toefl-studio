@@ -1,7 +1,7 @@
 // Play the shared stimulus once in a mock. Persist completion before starting the response clock.
 import { el, clear, toast } from "../api.js";
 import { Media } from "../media.js";
-import { boostListeningVolume } from "../listening-volume.js";
+import { addVolumeControl } from "../listening-volume.js";
 
 export function renderListening(ctx) {
   const { step, items, group, practice, state } = ctx;
@@ -11,7 +11,6 @@ export function renderListening(ctx) {
   const quick = step.task_type === "choose_response";
   const played = Boolean(state.media_played[step.media_key || step.group_id]);
   const wrap = el("div", { class: "center-card" });
-  wrap.addEventListener("playing", boostListeningVolume, true);
   const mediaHost = el("div", { class: "media-stage" });
   const caption = el("p", { class: "small muted", role: "status" });
   const image = item.media?.image || stimulus.image || intro.image;
@@ -112,6 +111,7 @@ export function renderListening(ctx) {
     if (!played) playTimer = setTimeout(() => media.play()?.catch?.(() => {}), 100);
     caption.textContent = played ? "可以重播材料。" : "播放材料期间不消耗作答时间。";
   }
+  if (sources.length && media) addVolumeControl(scene);
   if (played || practice) showQuestion();
   if (!played && !sources.length) playTimer = setTimeout(ready, 0);
   if (played && !practice && !wholeRecording) caption.textContent = "已听完本组材料。";

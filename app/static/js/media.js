@@ -34,6 +34,7 @@ export class Media {
     const isVideo = !cue && /\.(mp4|webm|mov)(\?|$)/i.test(src);
     const node = document.createElement(isVideo ? "video" : "audio");
     node.src = cue ? src : `/media/${encodeURIComponent(src).replace(/%2F/g, "/")}`;
+    if (cue) node.dataset.responseCue = "";
     node.preload = "auto";
     node.className = isVideo ? "scene-video" : "audio-player";
     node.controls = control && !this.strict && !cue;

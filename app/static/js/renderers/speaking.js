@@ -1,5 +1,6 @@
 import {el, clear} from "../api.js";
 import {Media} from "../media.js";
+import {addVolumeControl} from "../listening-volume.js";
 
 // Reuse the test-taker's choice through this speaking section in the current tab.
 const deviceChoices = new Map();
@@ -33,6 +34,7 @@ export function renderSpeaking(ctx) {
     // opens the response window for both microphone and oral-only practice.
     endCue: repeat && !item.media.embedded_response_cue ? new URL("../../audio/repeat-cue.wav", import.meta.url).href : null
   });
+  if (sources.length) addVolumeControl(scene);
   const addButton = (label, handler, primary=false) => controls.append(el("button",{class:"btn "+(primary?"btn-primary":""),onclick:handler},label));
   function releaseMic() {stream?.getTracks().forEach(t=>t.stop());stream=null;}
   function showSaved() {
